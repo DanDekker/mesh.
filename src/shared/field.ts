@@ -1,7 +1,7 @@
 import { SURFACE, SURFACE_GRID, SURFACE_SLOTS } from './surface.ts';
 
 export type Form = 'silk' | 'orbit' | 'wave' | 'knot' | 'sphere' | 'cube';
-export type Palette = 'alpine';
+export type Palette = 'alpine' | 'white';
 export type FieldSettings = { form: Form; turbulence: number; tension: number; paused: boolean; palette: Palette };
 export type Pointer = { x: number; y: number; z: number; active: boolean; down: boolean; index?: number; vx?: number; vy?: number; vz?: number };
 export type WheelKick = { delta: number; x: number; y: number; z: number };
@@ -10,9 +10,9 @@ export const COLUMNS = 40;
 export const COUNT = ROWS * COLUMNS;
 export const FRAME_HEADER = 3;
 export const HZ = 77;
-export const DEFAULT_SETTINGS: FieldSettings = { form: 'silk', turbulence: .32, tension: .65, paused: false, palette: 'alpine' };
+export const DEFAULT_SETTINGS: FieldSettings = { form: 'silk', turbulence: .32, tension: .65, paused: false, palette: 'white' };
 export const FORMS: Form[] = ['silk', 'orbit', 'wave', 'knot', 'sphere', 'cube'];
-export const PALETTES: Palette[] = ['alpine'];
+export const PALETTES: Palette[] = ['alpine', 'white'];
 export const IDLE_POINTER: Pointer = { x: 0, y: 0, z: 0, active: false, down: false };
 
 export function normalizeSettings(input: Partial<FieldSettings>, previous = DEFAULT_SETTINGS): FieldSettings {
