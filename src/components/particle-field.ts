@@ -5,7 +5,6 @@ import { COUNT, FRAME_HEADER, FORMS, DEFAULT_SETTINGS, IDLE_POINTER, writeShape,
 
 // Cursor feedback follows the active palette: white keeps a white reticle and gains the gold contact accent.
 const FEEDBACK: Record<Palette, { accent: string; contact: string }> = {
-  alpine: { accent: '#9bd5ff', contact: '#d9efff' },
   white: { accent: '#f7f4ec', contact: '#ffc44d' },
 };
 
@@ -61,9 +60,9 @@ export class ParticleField extends HTMLElement {
     root.innerHTML = `<style>
       :host{display:block;overflow:hidden;touch-action:none}
       canvas{display:block;width:100%;height:100%;outline:0}
-      .feedback{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--accent,#9bd5ff);opacity:0;transition:opacity .25s}
+      .feedback{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--accent,#f7f4ec);opacity:0;transition:opacity .25s}
       .reticle{fill:none;stroke:currentColor;stroke-width:.75;opacity:.6;transition:r .18s}
-      .contact{fill:var(--contact,#d9efff);opacity:.85}
+      .contact{fill:var(--contact,#ffc44d);opacity:.85}
       .tether{stroke:currentColor;stroke-width:.65;opacity:0}
     </style><canvas aria-hidden="true"></canvas><svg class="feedback" aria-hidden="true"><line class="tether"/><circle class="reticle" r="6"/><circle class="contact" r="1.8"/></svg>`;
     this.canvas = root.querySelector('canvas')!;
