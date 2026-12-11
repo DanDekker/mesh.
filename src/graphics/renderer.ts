@@ -47,8 +47,10 @@ void main() {
   float charge=clamp(aStress*.8+contact*.6,0.,1.);
   float light=.3+depth*.6+facing*.7+rim*.5+edge*.2;
   vec3 warm=mix(uColor*.68,uColor,thread*.4+.6);
-  vec3 highlight=mix(uColor,vec3(.84,.94,1.),.75);
-  vColor=mix(warm,highlight,clamp(pow(facing,2.)*.4+edge*.1+charge*.7,0.,1.))*(light+charge*.8+uEnergy*.3);
+  vec3 highlight=mix(uColor,vec3(1.),.75);
+  float contactGold=contact*.55;
+  vec3 base=mix(warm,highlight,clamp(pow(facing,2.)*.4+edge*.1+charge*.7,0.,1.));
+  vColor=mix(base,vec3(1.0,.85,.16),contactGold)*(light+charge*.8+uEnergy*.3);
   vAlpha=(.3+depth*.7)*(1.-uDust*.91);
   gl_PointSize=(1.25+depth*.7+facing*.5+edge*.35+charge*1.4)*uDpr*perspective;
   if(uDust>.5) { vColor=uColor*.45;vAlpha*=(.3+.7*aUV.y)*(.82+.18*sin(uTime*(.5+aUV.x*.8)+aUV.y*43.));gl_PointSize=(.6+aUV.x*.7)*uDpr; }
@@ -110,7 +112,8 @@ void main() {
   float halo=exp(-dot(q,q)*3.6);
   vec2 cq=(vUV-uCursor.xy)*vec2(uAspect,1.);
   float candle=exp(-dot(cq,cq)*9.)*uCursor.z;
-  vec3 background=vec3(.027,.030,.035)+uColor*(halo*(.007+.0015*sin(uTime*.4+1.7))+candle*.011);
+  vec3 candleColor=mix(uColor,vec3(1.,.86,.42),uGlow*.55);
+  vec3 background=vec3(.027,.030,.035)+uColor*(halo*(.007+.0015*sin(uTime*.4+1.7)))+candleColor*(candle*.011);
   vec2 dir=vUV-.5;
   float fringe=.0013*length(dir);
   vec3 scene=vec3(texture(uScene,vUV+dir*fringe).r,texture(uScene,vUV).g,texture(uScene,vUV-dir*fringe).b);
@@ -126,7 +129,7 @@ void main() {
 }`;
 
 type Target = { texture: WebGLTexture; framebuffer: WebGLFramebuffer; width: number; height: number };
-const COLORS: Record<Palette, [number, number, number]> = { alpine: [.42, .72, 1.0] };
+const COLORS: Record<Palette, [number, number, number]> = { alpine: [.42, .72, 1.0], white: [1, 1, 1] };
 
 export class FieldRenderer {
   private gl: WebGL2RenderingContext;
@@ -171,8 +174,8 @@ export class FieldRenderer {
   private contactStrength = 0;
   private cursorTarget = { x: .5, y: .5, inside: false };
   private cursor = { x: .5, y: .5, strength: 0 };
-  private color = [...COLORS.alpine];
-  private goalColor = [...COLORS.alpine];
+  private color = [...COLORS.white];
+  private goalColor = [...COLORS.white];
   private uniforms = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
   private buffers: WebGLBuffer[] = [];
   private programs: WebGLProgram[] = [];

@@ -1,7 +1,13 @@
 import { FieldRenderer } from '../graphics/renderer.ts';
 import type { SurfaceGrab } from '../graphics/grab.ts';
 import { wheelDelta } from '../shared/wheel.ts';
-import { COUNT, FRAME_HEADER, FORMS, DEFAULT_SETTINGS, IDLE_POINTER, writeShape, normalizeSettings, type FieldSettings, type Form, type Pointer } from '../shared/field.ts';
+import { COUNT, FRAME_HEADER, FORMS, DEFAULT_SETTINGS, IDLE_POINTER, writeShape, normalizeSettings, type FieldSettings, type Form, type Palette, type Pointer } from '../shared/field.ts';
+
+// Cursor feedback follows the active palette: white keeps a white reticle and gains the gold contact accent.
+const FEEDBACK: Record<Palette, { accent: string; contact: string }> = {
+  alpine: { accent: '#9bd5ff', contact: '#d9efff' },
+  white: { accent: '#f7f4ec', contact: '#ffd57a' },
+};
 
 export class ParticleField extends HTMLElement {
   private renderer?: FieldRenderer;
@@ -55,14 +61,15 @@ export class ParticleField extends HTMLElement {
     root.innerHTML = `<style>
       :host{display:block;overflow:hidden;touch-action:none}
       canvas{display:block;width:100%;height:100%;outline:0}
-      .feedback{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:#9bd5ff;opacity:0;transition:opacity .25s}
+      .feedback{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--accent,#9bd5ff);opacity:0;transition:opacity .25s}
       .reticle{fill:none;stroke:currentColor;stroke-width:.75;opacity:.6;transition:r .18s}
-      .contact{fill:#d9efff;opacity:.85}
+      .contact{fill:var(--contact,#d9efff);opacity:.85}
       .tether{stroke:currentColor;stroke-width:.65;opacity:0}
     </style><canvas aria-hidden="true"></canvas><svg class="feedback" aria-hidden="true"><line class="tether"/><circle class="reticle" r="6"/><circle class="contact" r="1.8"/></svg>`;
     this.canvas = root.querySelector('canvas')!;
     this.feedback = root.querySelector('.feedback')!;
     this.reticleEl = root.querySelector('.reticle')!; this.contactEl = root.querySelector('.contact')!; this.tetherEl = root.querySelector('.tether')!;
+    this.applyFeedbackTone();
     writeShape(this.target, this.settings.form); this.displayed.set(this.target);
     try { this.renderer = new FieldRenderer(this.canvas); }
     catch (error) { this.failure(error); return; }
@@ -154,8 +161,15 @@ export class ParticleField extends HTMLElement {
       writeShape(this.target, this.settings.form, this.displayedTime); this.displayed.set(this.target);
     }
     this.renderer?.palette(this.settings.palette);
+    this.applyFeedbackTone();
     this.renderer?.topology(this.settings.form);
     this.send({ type: 'settings', settings: this.settings }); this.requestFrame();
+  }
+
+  private applyFeedbackTone() {
+    const tone = FEEDBACK[this.settings.palette];
+    this.feedback?.style.setProperty('--accent', tone.accent);
+    this.feedback?.style.setProperty('--contact', tone.contact);
   }
 
   private trackVelocity(time: number) {
@@ -201,6 +215,7 @@ export class ParticleField extends HTMLElement {
     reticle.setAttribute('cx', String(ring.x)); reticle.setAttribute('cy', String(ring.y));
     reticle.setAttribute('r', this.pointer.down ? String(12 - charge * 4.5) : '6');
     reticle.style.opacity = String(.6 + charge * .35);
+    reticle.style.stroke = this.pointer.down ? 'var(--contact)' : '';
     const index = this.pointer.index ?? -1;
     const point = index >= 0 ? this.renderer.point(index) : null;
     contact.setAttribute('cx', String(point?.screenX ?? this.screen.x)); contact.setAttribute('cy', String(point?.screenY ?? this.screen.y));
@@ -218,7 +233,8 @@ export class ParticleField extends HTMLElement {
   private startWorker() {
     if (this.worker || !this.isConnected) return;
     this.workerTarget = undefined;
-    this.worker = new Worker(new URL('worker.js', document.baseURI), { type: 'module', name: 'mesh-field' });
+    try { this.worker = new Worker(new URL('worker.js', document.baseURI), { type: 'module', name: 'mesh-field' }); }
+    catch (error) { this.failure(error, 'The motion engine could not start. Reload the page to try again.'); return; }
     this.worker.addEventListener('message', ({ data }) => {
       if (this.privateActive || data.type !== 'frame') return;
       if (data.positions instanceof Float32Array && data.positions.length === COUNT * 3) {
