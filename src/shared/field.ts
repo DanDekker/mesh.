@@ -131,17 +131,28 @@ export function gridIndex(form: Form, row: number, column: number): number {
 }
 
 export function createEdges(form: Form = 'silk'): Uint16Array {
-  if (isSurface(form)) return SURFACE.edges.slice();
+  return createEdgesWithKinds(form).edges;
+}
+
+/** Edge kinds for fibrous projection: 0 = along the strand (row direction),
+ * 1 = across strands, 2 = diagonal shear. Surface forms use kind 1. */
+export function createEdgeKinds(form: Form = 'silk'): Uint8Array {
+  return createEdgesWithKinds(form).kinds;
+}
+
+function createEdgesWithKinds(form: Form): { edges: Uint16Array; kinds: Uint8Array } {
+  if (isSurface(form)) return { edges: SURFACE.edges.slice(), kinds: new Uint8Array(SURFACE.edges.length / 2).fill(1) };
   const edges: number[] = [];
+  const kinds: number[] = [];
   for (let row = 0; row < ROWS; row++) {
     for (let column = 0; column < COLUMNS; column++) {
       const i = row * COLUMNS + column;
       const nextRow = row + 1 < ROWS || form !== 'wave';
       const nextColumn = column + 1 < COLUMNS || form === 'orbit';
-      if (nextRow) edges.push(i, gridIndex(form, row + 1, column));
-      if (nextColumn) edges.push(i, gridIndex(form, row, column + 1));
-      if (nextRow && nextColumn && (row + column) % 2 === 0) edges.push(i, gridIndex(form, row + 1, column + 1));
+      if (nextRow) { edges.push(i, gridIndex(form, row + 1, column)); kinds.push(0); }
+      if (nextColumn) { edges.push(i, gridIndex(form, row, column + 1)); kinds.push(1); }
+      if (nextRow && nextColumn && (row + column) % 2 === 0) { edges.push(i, gridIndex(form, row + 1, column + 1)); kinds.push(2); }
     }
   }
-  return new Uint16Array(edges);
+  return { edges: new Uint16Array(edges), kinds: new Uint8Array(kinds) };
 }

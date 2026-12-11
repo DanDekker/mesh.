@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Simulation } from '../src/physics/simulation.ts';
-import { COUNT, ROWS, COLUMNS, FORMS, HZ, createEdges, pointIndices, normalizeSettings, writeShape } from '../src/shared/field.ts';
+import { COUNT, ROWS, COLUMNS, FORMS, HZ, createEdges, createEdgeKinds, pointIndices, normalizeSettings, writeShape } from '../src/shared/field.ts';
 import { SURFACE_GRID, SURFACE_SLOTS } from '../src/shared/surface.ts';
 
 describe('field geometry', () => {
@@ -262,5 +262,19 @@ describe('standalone simulation', () => {
       for (let i = 0; i < HZ; i++) simulation.step();
       expect(simulation.positions.every(value => Number.isFinite(value) && Math.abs(value) < 5)).toBe(true);
     }
+  });
+});
+
+describe('fibrous edges', () => {
+  test('edge kinds align with edges and cover strand, cross, and shear', () => {
+    for (const form of ['silk', 'orbit', 'wave', 'sphere', 'cube'] as const) {
+      const edges = createEdges(form), kinds = createEdgeKinds(form);
+      expect(kinds.length).toBe(edges.length / 2);
+      expect([...kinds].every(kind => kind <= 2)).toBe(true);
+    }
+    const silk = createEdgeKinds('silk');
+    expect([...silk].filter(kind => kind === 0).length).toBeGreaterThan(0);
+    expect([...silk].filter(kind => kind === 1).length).toBeGreaterThan(0);
+    expect([...silk].filter(kind => kind === 2).length).toBeGreaterThan(0);
   });
 });

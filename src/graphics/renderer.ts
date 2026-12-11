@@ -1,4 +1,4 @@
-import { COUNT, COLUMNS, createEdges, gridIndex, isSurface, pointIndices, textureCoordinates, type Form, type Palette, type Pointer } from '../shared/field.ts';
+import { COUNT, ROWS, COLUMNS, createEdges, gridIndex, isSurface, pointIndices, textureCoordinates, type Form, type Palette, type Pointer } from '../shared/field.ts';
 import { SURFACE, SURFACE_SLOTS } from '../shared/surface.ts';
 import { project, inverseRotate } from './camera.ts';
 import { FieldCamera } from './field-camera.ts';
@@ -43,12 +43,12 @@ void main() {
   float edge=pow(abs(aUV.y*2.-1.),8.)*(1.-uSurface);
   float phase=mix(aUV.x*6.28318*3.+cos(aUV.y*6.28318)*.65,dot(aPosition,vec3(3.,2.,1.5)),uSurface);
   float thread=.5+.5*sin(phase);
-  float contact=exp(-dot(aPosition-uPointer,aPosition-uPointer)*2.4)*uContact;
+  float contact=exp(-dot(aPosition-uPointer,aPosition-uPointer)*1.9)*uContact;
   float charge=clamp(aStress*.8+contact*.6,0.,1.);
   float light=.3+depth*.6+facing*.7+rim*.5+edge*.2;
   vec3 warm=mix(uColor*.68,uColor,thread*.4+.6);
   vec3 highlight=mix(uColor,vec3(1.),.75);
-  float contactGold=clamp(contact*(.75+.45*charge),0.,1.);
+  float contactGold=clamp(contact*.85+charge*uContact*.65,0.,1.);
   vec3 base=mix(warm,highlight,clamp(pow(facing,2.)*.4+edge*.1+charge*.7,0.,1.));
   vColor=mix(base,vec3(1.,.62,.08),contactGold)*(light+charge*.8+uEnergy*.3+contactGold*.9);
   vAlpha=(.3+depth*.7)*(1.-uDust*.91);
@@ -148,6 +148,7 @@ export class FieldRenderer {
   private form: Form = 'silk';
   private normals = new Float32Array(COUNT * 3);
   private stresses = new Float32Array(COUNT);
+  private stressScratch = new Float32Array(COUNT);
   private strain = new Float32Array(COUNT);
   private neighborOffsets = new Int32Array(0);
   private slotIndex = new Uint16Array(0);
@@ -349,6 +350,17 @@ export class FieldRenderer {
         if (glow > target) target = glow;
       }
       this.stresses[index] += (target - this.stresses[index]!) * .17;
+    }
+    // Spread stress along each fibre strand so strain (and the gold that
+    // follows it) travels down the thread instead of stopping at one segment.
+    this.stressScratch.set(this.stresses);
+    const wrapRows = this.form !== 'wave' && !isSurface(this.form);
+    for (const index of this.pointList) {
+      const row = Math.floor(index / COLUMNS), column = index % COLUMNS;
+      const prev = ((wrapRows ? (row + ROWS - 1) % ROWS : Math.max(0, row - 1)) * COLUMNS + column);
+      const next = ((wrapRows ? (row + 1) % ROWS : Math.min(ROWS - 1, row + 1)) * COLUMNS + column);
+      const spread = (this.stressScratch[prev]! + this.stressScratch[next]!) * .31;
+      if (spread > this.stresses[index]!) this.stresses[index] = spread;
     }
     previous.set(positions); this.prevValid = true;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.positionBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, positions);
