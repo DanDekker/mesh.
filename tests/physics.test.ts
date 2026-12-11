@@ -278,3 +278,18 @@ describe('fibrous edges', () => {
     expect([...silk].filter(kind => kind === 2).length).toBeGreaterThan(0);
   });
 });
+
+describe('idle calm', () => {
+  test('untouched field settles instead of rippling around its anchors', () => {
+    const simulation = new Simulation();
+    for (let tick = 0; tick < HZ * 6; tick++) simulation.step();
+    let maxDisp = 0;
+    for (let i = 0; i < COUNT; i++) {
+      const a = i * 3;
+      const d = Math.hypot(simulation.positions[a]! - simulation.anchors[a]!, simulation.positions[a + 1]! - simulation.anchors[a + 1]!, simulation.positions[a + 2]! - simulation.anchors[a + 2]!);
+      if (d > maxDisp) maxDisp = d;
+    }
+    expect(maxDisp).toBeLessThan(.012);
+    expect(simulation.positions.every(value => Number.isFinite(value))).toBe(true);
+  });
+});
