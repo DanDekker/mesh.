@@ -21,6 +21,7 @@ export class Simulation {
   private pulses: { x: number; y: number; z: number; age: number; force: number }[] = [];
   private rowTwist = new Float32Array(ROWS);
   private excitement = 0;
+  private calm = 0;
 
   constructor(settings?: Partial<FieldSettings>) {
     for (let row = 0; row < ROWS; row++) this.rowTwist[row] = .25 + .75 * Math.sin(row / ROWS * Math.PI * 2);
@@ -44,6 +45,7 @@ export class Simulation {
     this.wheel.reset();
     this.pulses.length = 0;
     this.excitement = 0;
+    this.calm = 0;
     writeShape(this.positions, this.settings.form, this.time);
     this.anchors.set(this.positions);
     this.desired.set(this.positions);
@@ -118,7 +120,14 @@ export class Simulation {
     this.updateLengths();
     this.previous.set(p);
     const t = this.time * .34;
-    const drift = turbulence * .65 * (.85 + .15 * Math.sin(this.time * .23));
+    // Idle calm: turbulence drift is the only force still pushing particles
+    // around their anchors when nothing is touching the field, and at full
+    // strength it reads as random rippling. It runs at full power while the
+    // user interacts, then fades to a whisper a few seconds after they stop.
+    const pointerSpeed = Math.hypot(this.pointer.vx ?? 0, this.pointer.vy ?? 0, this.pointer.vz ?? 0);
+    const interacting = this.pointer.down || (this.pointer.active && pointerSpeed > .08) || this.pulses.length > 0 || this.excitement > .02;
+    this.calm = interacting ? Math.min(1, this.calm + dt * 3) : Math.max(0, this.calm - dt * .35);
+    const drift = turbulence * .65 * (.85 + .15 * Math.sin(this.time * .23)) * (.1 + .9 * this.calm);
     const restore = 9 + tension * 14;
     this.excitement *= Math.exp(-dt * 2.4);
     const damping = Math.exp(-(1.5 + tension * 1.1) * (1 - this.excitement * .3) * dt);
