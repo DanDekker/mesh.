@@ -43,14 +43,14 @@ void main() {
   float edge=pow(abs(aUV.y*2.-1.),8.)*(1.-uSurface);
   float phase=mix(aUV.x*6.28318*3.+cos(aUV.y*6.28318)*.65,dot(aPosition,vec3(3.,2.,1.5)),uSurface);
   float thread=.5+.5*sin(phase);
-  float contact=exp(-dot(aPosition-uPointer,aPosition-uPointer)*8.)*uContact;
+  float contact=exp(-dot(aPosition-uPointer,aPosition-uPointer)*2.4)*uContact;
   float charge=clamp(aStress*.8+contact*.6,0.,1.);
   float light=.3+depth*.6+facing*.7+rim*.5+edge*.2;
   vec3 warm=mix(uColor*.68,uColor,thread*.4+.6);
   vec3 highlight=mix(uColor,vec3(1.),.75);
-  float contactGold=contact*.55;
+  float contactGold=clamp(contact*(.75+.45*charge),0.,1.);
   vec3 base=mix(warm,highlight,clamp(pow(facing,2.)*.4+edge*.1+charge*.7,0.,1.));
-  vColor=mix(base,vec3(1.0,.85,.16),contactGold)*(light+charge*.8+uEnergy*.3);
+  vColor=mix(base,vec3(1.,.62,.08),contactGold)*(light+charge*.8+uEnergy*.3+contactGold*.9);
   vAlpha=(.3+depth*.7)*(1.-uDust*.91);
   gl_PointSize=(1.25+depth*.7+facing*.5+edge*.35+charge*1.4)*uDpr*perspective;
   if(uDust>.5) { vColor=uColor*.45;vAlpha*=(.3+.7*aUV.y)*(.82+.18*sin(uTime*(.5+aUV.x*.8)+aUV.y*43.));gl_PointSize=(.6+aUV.x*.7)*uDpr; }
@@ -112,8 +112,8 @@ void main() {
   float halo=exp(-dot(q,q)*3.6);
   vec2 cq=(vUV-uCursor.xy)*vec2(uAspect,1.);
   float candle=exp(-dot(cq,cq)*9.)*uCursor.z;
-  vec3 candleColor=mix(uColor,vec3(1.,.86,.42),uGlow*.55);
-  vec3 background=vec3(.027,.030,.035)+uColor*(halo*(.007+.0015*sin(uTime*.4+1.7)))+candleColor*(candle*.011);
+  vec3 candleColor=mix(uColor,vec3(1.,.83,.45),clamp(uGlow*1.2,0.,1.));
+  vec3 background=vec3(.027,.030,.035)+uColor*(halo*(.007+.0015*sin(uTime*.4+1.7)))+candleColor*(candle*.03);
   vec2 dir=vUV-.5;
   float fringe=.0013*length(dir);
   vec3 scene=vec3(texture(uScene,vUV+dir*fringe).r,texture(uScene,vUV).g,texture(uScene,vUV-dir*fringe).b);
@@ -171,6 +171,7 @@ export class FieldRenderer {
   private formFlash = 0;
   private displayEnergy = 0;
   private contact: Pointer = { x: 0, y: 0, z: 0, active: false, down: false };
+  private contactOrigin = { x: 0, y: 0, z: 0 };
   private contactStrength = 0;
   private cursorTarget = { x: .5, y: .5, inside: false };
   private cursor = { x: .5, y: .5, strength: 0 };
@@ -364,7 +365,7 @@ export class FieldRenderer {
     gl.uniform3f(this.uniform(program, 'uColor'), this.color[0]!, this.color[1]!, this.color[2]!);
     gl.uniform1f(this.uniform(program, 'uScale'), scale); gl.uniform1f(this.uniform(program, 'uAspect'), this.aspect);
     gl.uniform2f(this.uniform(program, 'uCenter'), center[0]!, center[1]!);
-    gl.uniform3f(this.uniform(program, 'uPointer'), this.contact.x, this.contact.y, this.contact.z);
+    gl.uniform3f(this.uniform(program, 'uPointer'), this.contactOrigin.x, this.contactOrigin.y, this.contactOrigin.z);
     gl.uniform1f(this.uniform(program, 'uContact'), this.contactStrength); gl.uniform1f(this.uniform(program, 'uEnergy'), this.displayEnergy);
     gl.uniform1f(this.uniform(program, 'uSurface'), dust ? 0 : isSurface(this.form) ? 1 : 0);
     gl.uniform1f(this.uniform(program, 'uDpr'), this.dpr); gl.uniform1f(this.uniform(program, 'uTime'), time); gl.uniform1f(this.uniform(program, 'uDust'), dust);
@@ -390,6 +391,14 @@ export class FieldRenderer {
     this.cursor.y += (this.cursorTarget.y - this.cursor.y) * cursorLag;
     this.cursor.strength += ((this.cursorTarget.inside ? 1 : 0) - this.cursor.strength) * (1 - Math.exp(-delta * 6));
     this.currentPositions = positions;
+    // Gold is centred on the grabbed particle itself, not the pointer target
+    // ahead of it: spring lag would otherwise push the tint off the surface.
+    const ci = this.contact.index;
+    if (ci !== undefined && ci >= 0 && ci < COUNT) {
+      this.contactOrigin = { x: positions[ci * 3]!, y: positions[ci * 3 + 1]!, z: positions[ci * 3 + 2]! };
+    } else {
+      this.contactOrigin = { x: this.contact.x, y: this.contact.y, z: this.contact.z };
+    }
     this.geometry(positions, delta);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.framebuffer); gl.viewport(0, 0, this.scene.width, this.scene.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);

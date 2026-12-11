@@ -6,7 +6,7 @@ import { COUNT, FRAME_HEADER, FORMS, DEFAULT_SETTINGS, IDLE_POINTER, writeShape,
 // Cursor feedback follows the active palette: white keeps a white reticle and gains the gold contact accent.
 const FEEDBACK: Record<Palette, { accent: string; contact: string }> = {
   alpine: { accent: '#9bd5ff', contact: '#d9efff' },
-  white: { accent: '#f7f4ec', contact: '#ffd57a' },
+  white: { accent: '#f7f4ec', contact: '#ffc44d' },
 };
 
 export class ParticleField extends HTMLElement {
@@ -216,12 +216,14 @@ export class ParticleField extends HTMLElement {
     reticle.setAttribute('r', this.pointer.down ? String(12 - charge * 4.5) : '6');
     reticle.style.opacity = String(.6 + charge * .35);
     reticle.style.stroke = this.pointer.down ? 'var(--contact)' : '';
+    reticle.style.strokeWidth = this.pointer.down ? '1.15' : '';
     const index = this.pointer.index ?? -1;
     const point = index >= 0 ? this.renderer.point(index) : null;
     contact.setAttribute('cx', String(point?.screenX ?? this.screen.x)); contact.setAttribute('cy', String(point?.screenY ?? this.screen.y));
-    contact.setAttribute('r', String(1.8 + charge * 1.7));
+    contact.setAttribute('r', String(2.4 + charge * 2.4));
     tether.setAttribute('x1', String(ring.x)); tether.setAttribute('y1', String(ring.y));
     tether.setAttribute('x2', String(point?.screenX ?? this.screen.x)); tether.setAttribute('y2', String(point?.screenY ?? this.screen.y));
+    tether.style.stroke = this.pointer.down ? 'var(--contact)' : '';
     tether.style.opacity = this.pointer.down && point ? String(Math.min(.5, Math.hypot(point.screenX - this.screen.x, point.screenY - this.screen.y) / 100)) : '0';
   }
 

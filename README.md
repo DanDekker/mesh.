@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/mesh-banner.svg" alt="mesh. — an interactive field of light, lines, and motion" width="100%">
+<img src="assets/mesh-banner.svg" alt="mesh. — an interactive WebGL particle sculpture" width="100%">
 
 <p><a href="#run-locally">Explore live</a> · <a href="#run-locally">Run locally</a> · <a href="#interact">Controls</a> · <a href="#how-it-works">How it works</a></p>
 
