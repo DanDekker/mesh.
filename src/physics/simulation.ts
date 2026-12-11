@@ -1,4 +1,4 @@
-import { COUNT, ROWS, COLUMNS, HZ, DEFAULT_SETTINGS, IDLE_POINTER, normalizeSettings, writeShape, createEdges, isSurface, type FieldSettings, type Pointer, type WheelKick } from '../shared/field.ts';
+import { COUNT, ROWS, COLUMNS, HZ, DEFAULT_SETTINGS, IDLE_POINTER, normalizeSettings, writeShape, createEdges, createEdgeKinds, isSurface, type FieldSettings, type Pointer, type WheelKick } from '../shared/field.ts';
 import { WheelMotion } from '../shared/wheel.ts';
 
 // Standalone, original browser fallback. It is independent of the optional
@@ -10,6 +10,7 @@ export class Simulation {
   readonly desired = new Float32Array(COUNT * 3);
   readonly previous = new Float32Array(COUNT * 3);
   edges = createEdges();
+  kinds = createEdgeKinds();
   lengths = new Float32Array(this.edges.length / 2);
   settings: FieldSettings = { ...DEFAULT_SETTINGS };
   pointer: Pointer = { ...IDLE_POINTER };
@@ -32,6 +33,7 @@ export class Simulation {
     this.settings = normalizeSettings(settings, this.settings);
     if (previousForm !== this.settings.form) {
       this.edges = createEdges(this.settings.form);
+      this.kinds = createEdgeKinds(this.settings.form);
       this.lengths = new Float32Array(this.edges.length / 2);
       this.reset(false);
     }
@@ -170,13 +172,20 @@ export class Simulation {
       p[a + 1] += velocity[a + 1]! * dt;
       p[a + 2] += velocity[a + 2]! * dt;
     }
+    // Fibrous projection: strands (kind 0) resist stretch far more than the
+    // cross-links (1) or diagonal shear (2), and stiffen further under strain,
+    // so pulls travel along fibres instead of ballooning the whole sheet.
     const stiffness = .22 + tension * .38;
     for (let iteration = 0; iteration < 2; iteration++) {
       for (let edge = 0; edge < this.lengths.length; edge++) {
         const a = this.edges[edge * 2]! * 3, b = this.edges[edge * 2 + 1]! * 3;
         const dx = p[b]! - p[a]!, dy = p[b + 1]! - p[a + 1]!, dz = p[b + 2]! - p[a + 2]!;
         const length = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-8;
-        const correction = (length - this.lengths[edge]!) / length * stiffness * .5;
+        const rest = this.lengths[edge]!;
+        const kind = this.kinds[edge]!;
+        let factor = kind === 0 ? 1.25 : kind === 1 ? .85 : .6;
+        if (kind === 0 && length > rest) factor *= 1 + Math.min(.45, (length / rest - 1) * 3);
+        const correction = (length - rest) / length * stiffness * .5 * factor;
         p[a] += dx * correction; p[a + 1] += dy * correction; p[a + 2] += dz * correction;
         p[b] -= dx * correction; p[b + 1] -= dy * correction; p[b + 2] -= dz * correction;
       }
@@ -184,6 +193,21 @@ export class Simulation {
     for (let i = 0; i < p.length; i++) {
       if (!Number.isFinite(p[i]!) || Math.abs(p[i]!) > 10) { p[i] = this.anchors[i]!; velocity[i] = 0; }
       else velocity[i] = (p[i]! - this.previous[i]!) * HZ;
+    }
+    // Strand coherence (after the velocity recompute above): fibres share
+    // momentum with along-strand neighbours, so motion runs down the fibre
+    // as a wave instead of per-particle jitter.
+    const wrapRows = this.settings.form !== 'wave' && !isSurface(this.settings.form);
+    for (let i = 0; i < COUNT; i++) {
+      const row = Math.floor(i / COLUMNS), a = i * 3;
+      const prevRow = row > 0 ? row - 1 : wrapRows ? ROWS - 1 : 0;
+      const nextRow = row < ROWS - 1 ? row + 1 : wrapRows ? 0 : ROWS - 1;
+      if (prevRow === row && nextRow === row) continue;
+      const pa = (prevRow * COLUMNS + (i % COLUMNS)) * 3, na = (nextRow * COLUMNS + (i % COLUMNS)) * 3;
+      for (let axis = 0; axis < 3; axis++) {
+        const avg = (velocity[pa + axis]! + velocity[na + axis]!) * .5;
+        velocity[a + axis] += (avg - velocity[a + axis]!) * .05;
+      }
     }
     if (this.pulses.length) {
       for (const pulse of this.pulses) pulse.age += dt;
