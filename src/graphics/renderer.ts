@@ -114,9 +114,7 @@ void main() {
   float candle=exp(-dot(cq,cq)*9.)*uCursor.z;
   vec3 candleColor=mix(uColor,vec3(1.,.83,.45),clamp(uGlow*1.2,0.,1.));
   vec3 background=vec3(.027,.030,.035)+uColor*(halo*(.007+.0015*sin(uTime*.4+1.7)))+candleColor*(candle*.03);
-  vec2 dir=vUV-.5;
-  float fringe=.0013*length(dir);
-  vec3 scene=vec3(texture(uScene,vUV+dir*fringe).r,texture(uScene,vUV).g,texture(uScene,vUV-dir*fringe).b);
+  vec3 scene=texture(uScene,vUV).rgb;
   vec3 bloom=texture(uBloom,vUV).rgb;
   vec3 lit=scene+bloom*(.65+uGlow*.35);
   lit=lit/(vec3(1.)+lit*.38);
@@ -129,7 +127,7 @@ void main() {
 }`;
 
 type Target = { texture: WebGLTexture; framebuffer: WebGLFramebuffer; width: number; height: number };
-const COLORS: Record<Palette, [number, number, number]> = { alpine: [.42, .72, 1.0], white: [1, 1, 1] };
+const COLORS: Record<Palette, [number, number, number]> = { white: [1, 1, 1] };
 
 export class FieldRenderer {
   private gl: WebGL2RenderingContext;
